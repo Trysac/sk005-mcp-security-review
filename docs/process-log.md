@@ -8,7 +8,7 @@
 
 ## Tokens
 
-<!-- tokens: filled by orchestrator -->
+Builder agent total: 96,556 tokens and 142 tool calls across 3 repos (sk002, sk005, sk020), about 32,200 tokens per repo. The orchestrator measured this from the agent usage report; per-repo values are an even split, not separate measurements.
 
 ## Errors, causes and fixes
 
