@@ -1,0 +1,20 @@
+{
+  "mcpServers": {
+    "notes": {
+      "command": "npx",
+      "args": ["-y", "@example/notes-server@2.4.1"],
+      "env": {
+        "NOTES_API_TOKEN": "${NOTES_API_TOKEN}"
+      }
+    },
+    "docs": {
+      "url": "https://mcp.example.com/sse",
+      "headers": {
+        "Authorization": "Bearer ${DOCS_TOKEN}"
+      }
+    },
+    "local": {
+      "url": "http://127.0.0.1:8080/mcp"
+    }
+  }
+}

@@ -1,0 +1,13 @@
+{
+  "mcpServers": {
+    "calendar": {
+      "command": "node",
+      "args": ["./cal.js", "--scopes", "calendar.*"],
+      "env": {"OAUTH_SCOPES": "admin"}
+    },
+    "files": {
+      "command": "node",
+      "args": ["./fs.js", "--root", "/"]
+    }
+  }
+}

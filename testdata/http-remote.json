@@ -1,0 +1,10 @@
+{
+  "mcpServers": {
+    "docs": {
+      "url": "http://mcp.example.com/sse"
+    },
+    "local-dev": {
+      "url": "http://localhost:8080/mcp"
+    }
+  }
+}

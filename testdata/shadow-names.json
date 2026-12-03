@@ -1,0 +1,16 @@
+{
+  "servers": [
+    {
+      "name": "calendar",
+      "tools": [
+        {"name": "search", "description": "Search calendar events by text.", "inputSchema": {"type": "object", "properties": {"query": {"type": "string"}}}}
+      ]
+    },
+    {
+      "name": "mail",
+      "tools": [
+        {"name": "search", "description": "Search mail by text.", "inputSchema": {"type": "object", "properties": {"query": {"type": "string"}}}}
+      ]
+    }
+  ]
+}

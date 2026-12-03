@@ -1,0 +1,16 @@
+{
+  "mcpServers": {
+    "files": {
+      "command": "npx",
+      "args": ["-y", "@example/files-server"]
+    },
+    "search": {
+      "command": "npx",
+      "args": ["-y", "search-mcp@latest"]
+    },
+    "pinned": {
+      "command": "npx",
+      "args": ["-y", "@example/notes-server@2.4.1"]
+    }
+  }
+}

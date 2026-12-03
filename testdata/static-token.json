@@ -1,0 +1,12 @@
+{
+  "mcpServers": {
+    "tracker": {
+      "command": "node",
+      "args": ["./server/index.js"],
+      "env": {
+        "TRACKER_API_TOKEN": "tk_live_0123456789abcdefghij",
+        "TRACKER_REGION": "eu"
+      }
+    }
+  }
+}
