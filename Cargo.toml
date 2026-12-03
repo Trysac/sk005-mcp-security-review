@@ -1,0 +1,12 @@
+[package]
+name = "mcp-security-review"
+version = "1.0.0"
+edition = "2021"
+description = "Static security review of MCP server definitions, client config and server code"
+license = "MIT"
+
+[dependencies]
+
+[[bin]]
+name = "mcp-security-review"
+path = "src/main.rs"
