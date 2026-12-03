@@ -1,6 +1,6 @@
 ---
 name: mcp-security-review
-description: "Review an MCP server's design and a client's .mcp.json for tool poisoning, confused deputy, SSRF, excessive scopes, token handling and unsafe origins. Produces findings with evidence and fixes."
+description: "Review an MCP server's design and a client's .mcp.json for tool poisoning, confused deputy, SSRF, excessive scopes, token handling and unsafe origins. Produces findings with evidence and fixes. Use when building or adding an MCP server or reviewing a .mcp.json config."
 ---
 
 # MCP Security Review
