@@ -1,7 +1,5 @@
-mod json;
-mod rules;
-
-use rules::{Finding, Sev};
+use mcp_security_review::rules;
+use mcp_security_review::rules::{Finding, Sev};
 use std::fs;
 use std::path::{Path, PathBuf};
 use std::process::exit;
@@ -9,7 +7,8 @@ use std::process::exit;
 const VERSION: &str = "1.0.0";
 const MAX_FILE: u64 = 1_000_000;
 
-const USAGE: &str = "mcp-security-review config|tools|code <path> [--format json|md] [--fail-on low|medium|high]
+const USAGE: &str =
+    "mcp-security-review config|tools|code <path> [--format json|md] [--fail-on low|medium|high]
 mcp-security-review --version | --help
 
 Static review of MCP client config, tool definitions and server code.
@@ -45,7 +44,10 @@ fn run(args: &[String]) -> Result<i32, String> {
     }
     let mode = args[0].clone();
     if !matches!(mode.as_str(), "config" | "tools" | "code") {
-        return Err(format!("unknown command '{}'; use config, tools or code", mode));
+        return Err(format!(
+            "unknown command '{}'; use config, tools or code",
+            mode
+        ));
     }
     let mut path: Option<String> = None;
     let mut format = "md".to_string();
@@ -63,7 +65,9 @@ fn run(args: &[String]) -> Result<i32, String> {
                     Some(v) => v,
                     None => {
                         i += 1;
-                        args.get(i).cloned().ok_or_else(|| format!("{} needs a value", key))?
+                        args.get(i)
+                            .cloned()
+                            .ok_or_else(|| format!("{} needs a value", key))?
                     }
                 };
                 if key == "--format" {
@@ -128,7 +132,9 @@ fn rel(root: &Path, p: &Path) -> String {
     let r = p.strip_prefix(root).unwrap_or(p);
     let s = r.to_string_lossy().replace('\\', "/");
     if s.is_empty() {
-        p.file_name().map(|n| n.to_string_lossy().to_string()).unwrap_or_default()
+        p.file_name()
+            .map(|n| n.to_string_lossy().to_string())
+            .unwrap_or_default()
     } else {
         s
     }
@@ -139,7 +145,13 @@ fn collect(mode: &str, p: &Path) -> Result<Vec<(String, String)>, String> {
     if p.is_file() {
         paths.push(p.to_path_buf());
     } else if mode == "config" {
-        for c in [".mcp.json", "mcp.json", ".cursor/mcp.json", ".vscode/mcp.json", "claude_desktop_config.json"] {
+        for c in [
+            ".mcp.json",
+            "mcp.json",
+            ".cursor/mcp.json",
+            ".vscode/mcp.json",
+            "claude_desktop_config.json",
+        ] {
             let f = p.join(c);
             if f.is_file() {
                 paths.push(f);
@@ -148,9 +160,15 @@ fn collect(mode: &str, p: &Path) -> Result<Vec<(String, String)>, String> {
     } else {
         walk(p, &mut paths, 0)?;
         paths.retain(|f| {
-            let n = f.file_name().map(|n| n.to_string_lossy().to_string()).unwrap_or_default();
+            let n = f
+                .file_name()
+                .map(|n| n.to_string_lossy().to_string())
+                .unwrap_or_default();
             if mode == "tools" {
-                n.ends_with(".json") && n != "package.json" && n != "package-lock.json" && n != "tsconfig.json"
+                n.ends_with(".json")
+                    && n != "package.json"
+                    && n != "package-lock.json"
+                    && n != "tsconfig.json"
             } else {
                 rules::is_code_file(&n)
             }
@@ -164,7 +182,11 @@ fn collect(mode: &str, p: &Path) -> Result<Vec<(String, String)>, String> {
             continue;
         }
         let bytes = fs::read(&f).map_err(|e| format!("{}: {}", f.display(), e))?;
-        let name = if p.is_file() { rel(p.parent().unwrap_or(p), &f) } else { rel(p, &f) };
+        let name = if p.is_file() {
+            rel(p.parent().unwrap_or(p), &f)
+        } else {
+            rel(p, &f)
+        };
         out.push((name, String::from_utf8_lossy(&bytes).to_string()));
     }
     Ok(out)
@@ -178,7 +200,10 @@ fn walk(dir: &Path, out: &mut Vec<PathBuf>, depth: usize) -> Result<(), String> 
     let mut entries: Vec<PathBuf> = rd.filter_map(|e| e.ok().map(|e| e.path())).collect();
     entries.sort();
     for e in entries {
-        let name = e.file_name().map(|n| n.to_string_lossy().to_string()).unwrap_or_default();
+        let name = e
+            .file_name()
+            .map(|n| n.to_string_lossy().to_string())
+            .unwrap_or_default();
         let meta = match fs::symlink_metadata(&e) {
             Ok(m) => m,
             Err(_) => continue,
@@ -187,7 +212,10 @@ fn walk(dir: &Path, out: &mut Vec<PathBuf>, depth: usize) -> Result<(), String> 
             continue;
         }
         if meta.is_dir() {
-            if matches!(name.as_str(), ".git" | "node_modules" | "target" | "vendor" | "dist" | "__pycache__") {
+            if matches!(
+                name.as_str(),
+                ".git" | "node_modules" | "target" | "vendor" | "dist" | "__pycache__"
+            ) {
                 continue;
             }
             walk(&e, out, depth + 1)?;
@@ -209,15 +237,32 @@ fn render_md(mode: &str, path: &str, nfiles: usize, f: &[Finding]) -> String {
     let (h, m, l) = counts(f);
     let mut s = String::new();
     s.push_str("# MCP security review\n\n");
-    s.push_str(&format!("Mode: {}\nTarget: {}\nFiles reviewed: {}\n", mode, path, nfiles));
-    s.push_str(&format!("Findings: {} (high {}, medium {}, low {})\n\n", f.len(), h, m, l));
+    s.push_str(&format!(
+        "Mode: {}\nTarget: {}\nFiles reviewed: {}\n",
+        mode, path, nfiles
+    ));
+    s.push_str(&format!(
+        "Findings: {} (high {}, medium {}, low {})\n\n",
+        f.len(),
+        h,
+        m,
+        l
+    ));
     if f.is_empty() {
         s.push_str("No findings. A clean result lowers risk, it does not remove it.\n");
         return s;
     }
     s.push_str("## Findings\n\n");
     for x in f {
-        s.push_str(&format!("- {} [{}] {}:{}: {}\n  Fix: {}\n", x.rule, x.sev.name(), x.file, x.line, x.excerpt, x.fix));
+        s.push_str(&format!(
+            "- {} [{}] {}:{}: {}\n  Fix: {}\n",
+            x.rule,
+            x.sev.name(),
+            x.file,
+            x.line,
+            x.excerpt,
+            x.fix
+        ));
     }
     s
 }
@@ -242,9 +287,20 @@ fn render_json(mode: &str, path: &str, nfiles: usize, f: &[Finding]) -> String {
     let (h, m, l) = counts(f);
     let mut s = String::new();
     s.push_str("{\n");
-    s.push_str(&format!("  \"tool\": \"mcp-security-review\",\n  \"version\": \"{}\",\n", VERSION));
-    s.push_str(&format!("  \"mode\": \"{}\",\n  \"target\": \"{}\",\n  \"files\": {},\n", mode, esc(path), nfiles));
-    s.push_str(&format!("  \"summary\": {{\"high\": {}, \"medium\": {}, \"low\": {}}},\n", h, m, l));
+    s.push_str(&format!(
+        "  \"tool\": \"mcp-security-review\",\n  \"version\": \"{}\",\n",
+        VERSION
+    ));
+    s.push_str(&format!(
+        "  \"mode\": \"{}\",\n  \"target\": \"{}\",\n  \"files\": {},\n",
+        mode,
+        esc(path),
+        nfiles
+    ));
+    s.push_str(&format!(
+        "  \"summary\": {{\"high\": {}, \"medium\": {}, \"low\": {}}},\n",
+        h, m, l
+    ));
     s.push_str("  \"findings\": [\n");
     for (i, x) in f.iter().enumerate() {
         s.push_str(&format!(
@@ -260,4 +316,104 @@ fn render_json(mode: &str, path: &str, nfiles: usize, f: &[Finding]) -> String {
     }
     s.push_str("  ]\n}\n");
     s
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn code(args: &[&str]) -> i32 {
+        let owned: Vec<String> = args.iter().map(|s| s.to_string()).collect();
+        run(&owned).unwrap_or(2)
+    }
+
+    #[test]
+    fn findings_exit_one_in_every_format() {
+        for fmt in ["md", "json"] {
+            assert_eq!(
+                code(&["tools", "testdata/poisoned-tool.json", "--format", fmt]),
+                1
+            );
+            assert_eq!(
+                code(&["config", "testdata/http-remote.json", "--format", fmt]),
+                1
+            );
+            assert_eq!(
+                code(&["config", "testdata/static-token.json", "--format", fmt]),
+                1
+            );
+            assert_eq!(
+                code(&["code", "testdata/fetch-any-url", "--format", fmt]),
+                1
+            );
+            assert_eq!(
+                code(&["tools", "testdata/shadow-names.json", "--format", fmt]),
+                1
+            );
+        }
+    }
+
+    #[test]
+    fn other_fixtures_run_in_every_format() {
+        for fmt in ["md", "json"] {
+            for a in [
+                ["config", "testdata/npx-latest.json"],
+                ["config", "testdata/wide-scope.json"],
+                ["code", "testdata/deputy-code"],
+                ["code", "testdata"],
+            ] {
+                let c = code(&[a[0], a[1], "--format", fmt]);
+                assert!(c == 0 || c == 1, "{:?} gave {}", a, c);
+            }
+        }
+    }
+
+    #[test]
+    fn clean_inputs_exit_zero() {
+        for fmt in ["md", "json"] {
+            assert_eq!(code(&["config", "testdata/clean.json", "--format", fmt]), 0);
+            assert_eq!(
+                code(&["tools", "testdata/clean-tools.json", "--format", fmt]),
+                0
+            );
+            assert_eq!(code(&["code", "testdata/clean-code", "--format", fmt]), 0);
+        }
+    }
+
+    #[test]
+    fn fail_on_threshold() {
+        assert_eq!(
+            code(&["tools", "testdata/shadow-names.json", "--fail-on", "high"]),
+            0
+        );
+        assert_eq!(
+            code(&["tools", "testdata/shadow-names.json", "--fail-on", "medium"]),
+            1
+        );
+    }
+
+    #[test]
+    fn bad_usage_exits_two() {
+        assert_eq!(code(&[]), 2);
+        assert_eq!(code(&["nope", "x"]), 2);
+        assert_eq!(code(&["config", "testdata/missing.json"]), 2);
+        assert_eq!(
+            code(&["config", "testdata/clean.json", "--format", "xml"]),
+            2
+        );
+        assert_eq!(code(&["config", "testdata/poisoned-tool.json"]), 2);
+    }
+
+    #[test]
+    fn version_exits_zero() {
+        assert_eq!(code(&["--version"]), 0);
+    }
+
+    #[test]
+    fn json_escapes_control_characters() {
+        let s = esc("a\"b\\c\nd\te\u{1}");
+        assert!(s.contains("\\\"") && s.contains("\\\\") && s.contains("\\n"));
+        assert!(s.contains("\\u0001"));
+        assert!(!s.contains('\n'));
+    }
 }

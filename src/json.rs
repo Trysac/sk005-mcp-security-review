@@ -50,7 +50,11 @@ struct P<'a> {
 }
 
 pub fn parse(text: &str) -> Result<Node, String> {
-    let mut p = P { b: text.as_bytes(), i: 0, line: 1 };
+    let mut p = P {
+        b: text.as_bytes(),
+        i: 0,
+        line: 1,
+    };
     p.skip();
     let n = p.value(0)?;
     p.skip();
@@ -69,7 +73,11 @@ impl<'a> P<'a> {
                     self.i += 1;
                 }
                 b' ' | b'\t' | b'\r' => self.i += 1,
-                0xEF if self.i == 0 && self.b.len() >= 3 && self.b[1] == 0xBB && self.b[2] == 0xBF => {
+                0xEF if self.i == 0
+                    && self.b.len() >= 3
+                    && self.b[1] == 0xBB
+                    && self.b[2] == 0xBF =>
+                {
                     self.i += 3
                 }
                 _ => break,
@@ -158,7 +166,10 @@ impl<'a> P<'a> {
             b'-' | b'0'..=b'9' => {
                 let s = self.i;
                 while self.i < self.b.len()
-                    && matches!(self.b[self.i], b'-' | b'+' | b'.' | b'e' | b'E' | b'0'..=b'9')
+                    && matches!(
+                        self.b[self.i],
+                        b'-' | b'+' | b'.' | b'e' | b'E' | b'0'..=b'9'
+                    )
                 {
                     self.i += 1;
                 }
@@ -215,7 +226,9 @@ impl<'a> P<'a> {
                             {
                                 self.i += 2;
                                 let lo = self.hex4()?;
-                                cp = 0x10000 + ((cp - 0xD800) << 10) + (lo.wrapping_sub(0xDC00) & 0x3FF);
+                                cp = 0x10000
+                                    + ((cp - 0xD800) << 10)
+                                    + (lo.wrapping_sub(0xDC00) & 0x3FF);
                             }
                             let ch = char::from_u32(cp).unwrap_or('?');
                             let mut buf = [0u8; 4];
