@@ -35,7 +35,7 @@ fn static_token_gives_r03_and_is_masked() {
     assert_eq!(code, 1);
     assert!(out.contains("SK005-R03"));
     assert!(out.contains("tk_l****"));
-    assert!(!out.contains("0123456789abcdefghij"));
+    assert!(!out.contains("xxxxxxxxxxxxxxxxxxxx"));
 }
 
 #[test]
@@ -129,7 +129,10 @@ fn bad_usage_exits_two() {
     assert_eq!(run(&[]).0, 2);
     assert_eq!(run(&["nope", "x"]).0, 2);
     assert_eq!(run(&["config", "testdata/missing.json"]).0, 2);
-    assert_eq!(run(&["config", "testdata/clean.json", "--format", "xml"]).0, 2);
+    assert_eq!(
+        run(&["config", "testdata/clean.json", "--format", "xml"]).0,
+        2
+    );
 }
 
 #[test]

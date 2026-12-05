@@ -36,7 +36,8 @@ const FIX_R04: &str = "Pin the package to an exact version (for example name@1.2
 const FIX_R05: &str = "Restrict the parameter to an allowlist of hosts, block private and link-local ranges after DNS resolution, and refuse redirects to other hosts.";
 const FIX_R06: &str = "Request only the scopes the tool needs; replace wildcard or admin scopes with the narrowest read or write scope.";
 const FIX_R07: &str = "Validate the caller's token (audience and issuer) and call upstream with a token issued for that user, not the server's own credential.";
-const FIX_R08: &str = "Give every tool a unique, server-prefixed name so one server cannot shadow another.";
+const FIX_R08: &str =
+    "Give every tool a unique, server-prefixed name so one server cannot shadow another.";
 
 pub fn mask(s: &str) -> String {
     let chars: Vec<char> = s.chars().collect();
@@ -57,8 +58,22 @@ fn clip(s: &str, n: usize) -> String {
     }
 }
 
-fn finding(rule: &'static str, sev: Sev, file: &str, line: usize, excerpt: String, fix: &'static str) -> Finding {
-    Finding { rule, sev, file: file.to_string(), line, excerpt, fix }
+fn finding(
+    rule: &'static str,
+    sev: Sev,
+    file: &str,
+    line: usize,
+    excerpt: String,
+    fix: &'static str,
+) -> Finding {
+    Finding {
+        rule,
+        sev,
+        file: file.to_string(),
+        line,
+        excerpt,
+        fix,
+    }
 }
 
 // ---------------------------------------------------------------- helpers
@@ -119,9 +134,9 @@ fn is_local_host(host: &str) -> bool {
 }
 
 fn url_host(url: &str) -> String {
-    let rest = url.splitn(2, "://").nth(1).unwrap_or("");
+    let rest = url.split_once("://").map_or("", |(_, r)| r);
     let rest = rest.rsplit('@').next().unwrap_or(rest);
-    let end = rest.find(|c| c == '/' || c == '?' || c == '#').unwrap_or(rest.len());
+    let end = rest.find(['/', '?', '#']).unwrap_or(rest.len());
     let hostport = &rest[..end];
     if let Some(stripped) = hostport.strip_prefix('[') {
         let close = stripped.find(']').unwrap_or(stripped.len());
@@ -143,20 +158,34 @@ fn is_reference(v: &str) -> bool {
 
 fn secret_key_name(k: &str) -> bool {
     let l = k.to_lowercase();
-    ["token", "secret", "key", "password", "passwd", "authorization", "bearer", "auth"]
-        .iter()
-        .any(|w| l.contains(w))
+    [
+        "token",
+        "secret",
+        "key",
+        "password",
+        "passwd",
+        "authorization",
+        "bearer",
+        "auth",
+    ]
+    .iter()
+    .any(|w| l.contains(w))
 }
 
 fn known_prefix(s: &str) -> bool {
-    ["sk-", "ghp_", "gho_", "xoxb-", "xoxp-", "AKIA", "glpat-", "AIza"]
-        .iter()
-        .any(|p| s.starts_with(p))
+    [
+        "sk-", "ghp_", "gho_", "xoxb-", "xoxp-", "AKIA", "glpat-", "AIza",
+    ]
+    .iter()
+    .any(|p| s.starts_with(p))
 }
 
 fn literal_secret(value: &str) -> Option<String> {
     let t = value.trim();
-    let t = t.strip_prefix("Bearer ").or_else(|| t.strip_prefix("bearer ")).unwrap_or(t);
+    let t = t
+        .strip_prefix("Bearer ")
+        .or_else(|| t.strip_prefix("bearer "))
+        .unwrap_or(t);
     if is_reference(t) || t.chars().count() < 8 {
         return None;
     }
@@ -180,9 +209,17 @@ fn pinned(pkg: &str, python: bool) -> bool {
             return !pkg[i + 2..].is_empty();
         }
     }
-    let at = pkg.char_indices().skip(1).find(|(_, c)| *c == '@').map(|(i, _)| i);
+    let at = pkg
+        .char_indices()
+        .skip(1)
+        .find(|(_, c)| *c == '@')
+        .map(|(i, _)| i);
     match at {
-        Some(i) => pkg[i + 1..].chars().next().map(|c| c.is_ascii_digit()).unwrap_or(false),
+        Some(i) => pkg[i + 1..]
+            .chars()
+            .next()
+            .map(|c| c.is_ascii_digit())
+            .unwrap_or(false),
         None => false,
     }
 }
@@ -191,10 +228,21 @@ fn pinned(pkg: &str, python: bool) -> bool {
 
 pub fn config(file: &str, text: &str) -> Result<Vec<Finding>, String> {
     let root = json::parse(text).map_err(|e| format!("{}: {}", file, e))?;
-    let wrapped = root.get("mcpServers").or_else(|| root.get("servers")).or_else(|| root.get("context_servers"));
+    let wrapped = root
+        .get("mcpServers")
+        .or_else(|| root.get("servers"))
+        .or_else(|| root.get("context_servers"));
     let servers = wrapped.unwrap_or(&root);
-    if wrapped.is_none() && !servers.obj().map(|m| m.iter().any(|(_, n)| n.obj().is_some())).unwrap_or(false) {
-        return Err(format!("{}: no mcpServers object found (is this a tools file? use the tools command)", file));
+    if wrapped.is_none()
+        && !servers
+            .obj()
+            .map(|m| m.iter().any(|(_, n)| n.obj().is_some()))
+            .unwrap_or(false)
+    {
+        return Err(format!(
+            "{}: no mcpServers object found (is this a tools file? use the tools command)",
+            file
+        ));
     }
     let mut out = Vec::new();
     let members = match servers.obj() {
@@ -216,13 +264,19 @@ fn config_server(file: &str, name: &str, srv: &Node, out: &mut Vec<Finding>) {
         if let Some(u) = srv.get(key) {
             if let Some(s) = u.str() {
                 let low = s.to_lowercase();
-                if (low.starts_with("http://") || low.starts_with("ws://")) && !is_local_host(&url_host(s)) {
+                if (low.starts_with("http://") || low.starts_with("ws://"))
+                    && !is_local_host(&url_host(s))
+                {
                     out.push(finding(
                         "SK005-R02",
                         Sev::High,
                         file,
                         u.line,
-                        format!("server \"{}\" uses {} without TLS", name, clip(&strip_userinfo(s), 80)),
+                        format!(
+                            "server \"{}\" uses {} without TLS",
+                            name,
+                            clip(&strip_userinfo(s), 80)
+                        ),
                         FIX_R02,
                     ));
                 }
@@ -252,18 +306,32 @@ fn config_server(file: &str, name: &str, srv: &Node, out: &mut Vec<Finding>) {
             }
         }
     }
-    let args: Vec<&Node> = srv.get("args").and_then(|a| a.arr()).map(|a| a.iter().collect()).unwrap_or_default();
-    let arg_strs: Vec<(&str, usize)> = args.iter().filter_map(|n| n.str().map(|s| (s, n.line))).collect();
+    let args: Vec<&Node> = srv
+        .get("args")
+        .and_then(|a| a.arr())
+        .map(|a| a.iter().collect())
+        .unwrap_or_default();
+    let arg_strs: Vec<(&str, usize)> = args
+        .iter()
+        .filter_map(|n| n.str().map(|s| (s, n.line)))
+        .collect();
     // R03 in args: --token=xxx, --api-key xxx, or known prefixes
     for (i, (a, line)) in arg_strs.iter().enumerate() {
         let low = a.to_lowercase();
-        let flags = ["--token", "--api-key", "--apikey", "--secret", "--password", "--auth-token"];
+        let flags = [
+            "--token",
+            "--api-key",
+            "--apikey",
+            "--secret",
+            "--password",
+            "--auth-token",
+        ];
         let mut value: Option<String> = None;
         for f in flags {
             if let Some(rest) = low.strip_prefix(f) {
                 if let Some(eq) = rest.strip_prefix('=') {
                     let _ = eq;
-                    value = a.splitn(2, '=').nth(1).map(|s| s.to_string());
+                    value = a.split_once('=').map(|(_, s)| s.to_string());
                 } else if rest.is_empty() {
                     value = arg_strs.get(i + 1).map(|(s, _)| s.to_string());
                 }
@@ -319,14 +387,22 @@ fn config_server(file: &str, name: &str, srv: &Node, out: &mut Vec<Finding>) {
                 break;
             }
             if let Some((p, l)) = pkg {
-                let local = p.starts_with('.') || p.starts_with('/') || p.starts_with('~') || p.contains(":\\");
+                let local = p.starts_with('.')
+                    || p.starts_with('/')
+                    || p.starts_with('~')
+                    || p.contains(":\\");
                 if !local && !pinned(p, python) {
                     out.push(finding(
                         "SK005-R04",
                         Sev::Medium,
                         file,
                         l,
-                        format!("server \"{}\" runs {} {} without a pinned version", name, cmdn, clip(p, 60)),
+                        format!(
+                            "server \"{}\" runs {} {} without a pinned version",
+                            name,
+                            cmdn,
+                            clip(p, 60)
+                        ),
                         FIX_R04,
                     ));
                 }
@@ -351,18 +427,25 @@ fn config_server(file: &str, name: &str, srv: &Node, out: &mut Vec<Finding>) {
     for (i, (a, line)) in arg_strs.iter().enumerate() {
         let low = a.to_lowercase();
         if low.starts_with("--scope") || low.starts_with("--permission") {
-            let val = if let Some(eq) = a.splitn(2, '=').nth(1) {
+            let val = if let Some((_, eq)) = a.split_once('=') {
                 Some(eq.to_string())
             } else {
                 arg_strs.get(i + 1).map(|(s, _)| s.to_string())
             };
             if let Some(v) = val {
                 if let Some(wide) = wide_scope(&v) {
-                    scope_hits.push((format!("{} {}", low.split('=').next().unwrap_or(""), clip(&v, 60)), *line, wide));
+                    scope_hits.push((
+                        format!("{} {}", low.split('=').next().unwrap_or(""), clip(&v, 60)),
+                        *line,
+                        wide,
+                    ));
                 }
             }
         }
-        if matches!(low.as_str(), "--allow-all" | "--no-auth" | "--dangerously-skip-permissions" | "--allow-write-all") {
+        if matches!(
+            low.as_str(),
+            "--allow-all" | "--no-auth" | "--dangerously-skip-permissions" | "--allow-write-all"
+        ) {
             scope_hits.push((low.clone(), *line, true));
         }
         if low == "--root" || low == "--allowed-dir" {
@@ -405,7 +488,10 @@ fn wide_scope(v: &str) -> Option<bool> {
         return Some(true);
     }
     for w in low.split(|c: char| !c.is_ascii_alphanumeric() && c != '_') {
-        if matches!(w, "admin" | "root" | "all" | "full" | "full_access" | "superuser" | "owner") {
+        if matches!(
+            w,
+            "admin" | "root" | "all" | "full" | "full_access" | "superuser" | "owner"
+        ) {
             return Some(true);
         }
     }
@@ -431,12 +517,25 @@ pub fn tools(files: &[(String, String)]) -> Result<Vec<Finding>, String> {
     let mut seen: Vec<ToolRef> = Vec::new();
     for (file, text) in files {
         let root = json::parse(text).map_err(|e| format!("{}: {}", file, e))?;
-        let stem = file.rsplit('/').next().unwrap_or(file).trim_end_matches(".json").to_string();
+        let stem = file
+            .rsplit('/')
+            .next()
+            .unwrap_or(file)
+            .trim_end_matches(".json")
+            .to_string();
         let mut groups: Vec<(String, Vec<&Node>)> = Vec::new();
         if let Some(srvs) = root.get("servers").and_then(|s| s.arr()) {
             for s in srvs {
-                let nm = s.get("name").and_then(|n| n.str()).unwrap_or("unnamed").to_string();
-                let ts = s.get("tools").and_then(|t| t.arr()).map(|a| a.iter().collect()).unwrap_or_default();
+                let nm = s
+                    .get("name")
+                    .and_then(|n| n.str())
+                    .unwrap_or("unnamed")
+                    .to_string();
+                let ts = s
+                    .get("tools")
+                    .and_then(|t| t.arr())
+                    .map(|a| a.iter().collect())
+                    .unwrap_or_default();
                 groups.push((nm, ts));
             }
         } else if let Some(ts) = root.get("tools").and_then(|t| t.arr()) {
@@ -444,7 +543,10 @@ pub fn tools(files: &[(String, String)]) -> Result<Vec<Finding>, String> {
         } else if let Some(ts) = root.arr() {
             groups.push((stem.clone(), ts.iter().collect()));
         } else {
-            return Err(format!("{}: expected a tools list, {{\"tools\":[...]}} or {{\"servers\":[...]}}", file));
+            return Err(format!(
+                "{}: expected a tools list, {{\"tools\":[...]}} or {{\"servers\":[...]}}",
+                file
+            ));
         }
         for (server, ts) in groups {
             for t in ts {
@@ -454,13 +556,19 @@ pub fn tools(files: &[(String, String)]) -> Result<Vec<Finding>, String> {
     }
     // R08 shadowing across servers
     for (i, a) in seen.iter().enumerate() {
-        if let Some(first) = seen[..i].iter().find(|b| b.name == a.name && b.server != a.server) {
+        if let Some(first) = seen[..i]
+            .iter()
+            .find(|b| b.name == a.name && b.server != a.server)
+        {
             out.push(finding(
                 "SK005-R08",
                 Sev::Medium,
                 &a.file,
                 a.line,
-                format!("tool \"{}\" in server \"{}\" shadows the same name in server \"{}\"", a.name, a.server, first.server),
+                format!(
+                    "tool \"{}\" in server \"{}\" shadows the same name in server \"{}\"",
+                    a.name, a.server, first.server
+                ),
                 FIX_R08,
             ));
         }
@@ -470,7 +578,12 @@ pub fn tools(files: &[(String, String)]) -> Result<Vec<Finding>, String> {
 
 fn tool_rules(file: &str, server: &str, t: &Node, out: &mut Vec<Finding>, seen: &mut Vec<ToolRef>) {
     let name = t.get("name").and_then(|n| n.str()).unwrap_or("unnamed");
-    seen.push(ToolRef { server: server.to_string(), name: name.to_string(), file: file.to_string(), line: t.line });
+    seen.push(ToolRef {
+        server: server.to_string(),
+        name: name.to_string(),
+        file: file.to_string(),
+        line: t.line,
+    });
     if let Some(d) = t.get("description") {
         if let Some(s) = d.str() {
             if let Some(p) = injection(s) {
@@ -479,13 +592,21 @@ fn tool_rules(file: &str, server: &str, t: &Node, out: &mut Vec<Finding>, seen: 
                     Sev::High,
                     file,
                     d.line,
-                    format!("tool \"{}\" description contains \"{}\": {}", name, p, clip(s, 90)),
+                    format!(
+                        "tool \"{}\" description contains \"{}\": {}",
+                        name,
+                        p,
+                        clip(s, 90)
+                    ),
                     FIX_R01,
                 ));
             }
         }
     }
-    let schema = t.get("inputSchema").or_else(|| t.get("input_schema")).or_else(|| t.get("parameters"));
+    let schema = t
+        .get("inputSchema")
+        .or_else(|| t.get("input_schema"))
+        .or_else(|| t.get("parameters"));
     if let Some(sch) = schema {
         schema_rules(file, name, sch, out);
     }
@@ -502,18 +623,39 @@ fn schema_rules(file: &str, tool: &str, sch: &Node, out: &mut Vec<Finding>) {
                         Sev::High,
                         file,
                         p.get("description").map(|n| n.line).unwrap_or(p.line),
-                        format!("tool \"{}\" parameter \"{}\" description contains \"{}\"", tool, pname, ph),
+                        format!(
+                            "tool \"{}\" parameter \"{}\" description contains \"{}\"",
+                            tool, pname, ph
+                        ),
                         FIX_R01,
                     ));
                 }
             }
             let is_string = p.get("type").and_then(|t| t.str()) == Some("string");
-            let urlish = ["url", "uri", "endpoint", "href", "link", "webhook", "target_url", "host"]
-                .iter()
-                .any(|w| low == *w || low.ends_with(&format!("_{}", w)) || low.ends_with(&format!("{}", capitalize(w))));
-            let desc_low = p.get("description").and_then(|d| d.str()).unwrap_or("").to_lowercase();
+            let urlish = [
+                "url",
+                "uri",
+                "endpoint",
+                "href",
+                "link",
+                "webhook",
+                "target_url",
+                "host",
+            ]
+            .iter()
+            .any(|w| {
+                low == *w
+                    || low.ends_with(&format!("_{}", w))
+                    || low.ends_with(&capitalize(w).to_string())
+            });
+            let desc_low = p
+                .get("description")
+                .and_then(|d| d.str())
+                .unwrap_or("")
+                .to_lowercase();
             let any_url = desc_low.contains("any url") || desc_low.contains("arbitrary url");
-            let constrained = p.get("enum").is_some() || p.get("pattern").is_some() || p.get("const").is_some();
+            let constrained =
+                p.get("enum").is_some() || p.get("pattern").is_some() || p.get("const").is_some();
             if is_string && (urlish || any_url) && !constrained {
                 out.push(finding(
                     "SK005-R05",
@@ -532,7 +674,12 @@ fn schema_rules(file: &str, tool: &str, sch: &Node, out: &mut Vec<Finding>) {
                         if wide { Sev::High } else { Sev::Medium },
                         file,
                         p.line,
-                        format!("tool \"{}\" parameter \"{}\" defaults to broad scope {}", tool, pname, clip(def, 40)),
+                        format!(
+                            "tool \"{}\" parameter \"{}\" defaults to broad scope {}",
+                            tool,
+                            pname,
+                            clip(def, 40)
+                        ),
                         FIX_R06,
                     ));
                 }
@@ -555,25 +702,65 @@ fn capitalize(w: &str) -> String {
 // ------------------------------------------------------------------- code
 
 const OUTBOUND: &[&str] = &[
-    "fetch(", "axios.get(", "axios.post(", "axios(", "requests.get(", "requests.post(", "requests.request(", "urlopen(",
-    "http.get(", "https.get(", "http.get(", "reqwest::get(", "client.get(", "client.post(", "httpx.get(", "got(",
+    "fetch(",
+    "axios.get(",
+    "axios.post(",
+    "axios(",
+    "requests.get(",
+    "requests.post(",
+    "requests.request(",
+    "urlopen(",
+    "http.get(",
+    "https.get(",
+    "http.get(",
+    "reqwest::get(",
+    "client.get(",
+    "client.post(",
+    "httpx.get(",
+    "got(",
 ];
 
 const SSRF_GUARD: &[&str] = &[
-    "allowlist", "allow_list", "allowed_hosts", "allowedhosts", "allowed_domains", "is_private", "isprivate",
-    "block_private", "ipaddress", "private_ip", "isprivateip", "ssrf",
+    "allowlist",
+    "allow_list",
+    "allowed_hosts",
+    "allowedhosts",
+    "allowed_domains",
+    "is_private",
+    "isprivate",
+    "block_private",
+    "ipaddress",
+    "private_ip",
+    "isprivateip",
+    "ssrf",
 ];
 
 const SERVER_START: &[&str] = &[
-    "createserver(", ".listen(", "listenandserve(", "uvicorn.run(", "app.run(", "httpserver::new", "sseservertransport",
+    "createserver(",
+    ".listen(",
+    "listenandserve(",
+    "uvicorn.run(",
+    "app.run(",
+    "httpserver::new",
+    "sseservertransport",
     "streamablehttpservertransport",
 ];
 
 const VALIDATION: &[&str] = &[
-    "verify", "validate", "introspect", "audience", "jwt", "on_behalf", "token exchange", "token_exchange", "obo",
+    "verify",
+    "validate",
+    "introspect",
+    "audience",
+    "jwt",
+    "on_behalf",
+    "token exchange",
+    "token_exchange",
+    "obo",
 ];
 
-const CODE_EXT: &[&str] = &["js", "mjs", "cjs", "ts", "tsx", "py", "go", "rs", "java", "kt", "rb"];
+const CODE_EXT: &[&str] = &[
+    "js", "mjs", "cjs", "ts", "tsx", "py", "go", "rs", "java", "kt", "rb",
+];
 
 pub fn is_code_file(name: &str) -> bool {
     match name.rsplit('.').next() {
@@ -617,7 +804,8 @@ fn token_like(s: &str) -> bool {
     s.chars().count() >= 16
         && !s.contains(' ')
         && !s.contains("${")
-        && s.chars().all(|c| c.is_ascii_alphanumeric() || "_-./+=".contains(c))
+        && s.chars()
+            .all(|c| c.is_ascii_alphanumeric() || "_-./+=".contains(c))
 }
 
 pub fn code(file: &str, text: &str) -> Vec<Finding> {
@@ -656,12 +844,22 @@ pub fn code(file: &str, text: &str) -> Vec<Finding> {
             }
         }
         // R03: literal secrets
-        let keyed = ["token", "secret", "api_key", "apikey", "password", "passwd", "authorization"]
-            .iter()
-            .any(|w| low.contains(w));
+        let keyed = [
+            "token",
+            "secret",
+            "api_key",
+            "apikey",
+            "password",
+            "passwd",
+            "authorization",
+        ]
+        .iter()
+        .any(|w| low.contains(w));
         for s in string_literals(raw) {
             let t = s.strip_prefix("Bearer ").unwrap_or(&s);
-            if token_like(t) && (keyed || known_prefix(t)) && !t.contains('/') || known_prefix(t) && token_like(t) {
+            if token_like(t) && (keyed || known_prefix(t)) && !t.contains('/')
+                || known_prefix(t) && token_like(t)
+            {
                 out.push(finding(
                     "SK005-R03",
                     Sev::High,
@@ -677,14 +875,19 @@ pub fn code(file: &str, text: &str) -> Vec<Finding> {
         for p in OUTBOUND {
             if let Some(pos) = low.find(p) {
                 let after = raw[pos + p.len()..].trim_start();
-                let literal = after.starts_with('"') || after.starts_with('\'') || after.starts_with('`') && !after.contains("${");
+                let literal = after.starts_with('"')
+                    || after.starts_with('\'')
+                    || after.starts_with('`') && !after.contains("${");
                 if !literal && !after.is_empty() && !after.starts_with(')') && !guarded {
                     out.push(finding(
                         "SK005-R05",
                         Sev::High,
                         file,
                         n,
-                        format!("outbound request to a non-literal target: {}", clip(raw, 80)),
+                        format!(
+                            "outbound request to a non-literal target: {}",
+                            clip(raw, 80)
+                        ),
                         FIX_R05,
                     ));
                     break;
@@ -705,7 +908,10 @@ pub fn code(file: &str, text: &str) -> Vec<Finding> {
                 FIX_R02,
             ));
         }
-        if low.contains("0.0.0.0") && !low.contains("0.0.0.0/0") && SERVER_START.iter().any(|p| low.contains(p)) {
+        if low.contains("0.0.0.0")
+            && !low.contains("0.0.0.0/0")
+            && SERVER_START.iter().any(|p| low.contains(p))
+        {
             out.push(finding(
                 "SK005-R02",
                 Sev::Medium,
@@ -716,8 +922,16 @@ pub fn code(file: &str, text: &str) -> Vec<Finding> {
             ));
         }
         // R07 helpers
-        let reads_env = low.contains("process.env") || low.contains("os.environ") || low.contains("os.getenv") || low.contains("env::var");
-        if reads_env && ["token", "key", "secret", "credential"].iter().any(|w| low.contains(w)) && env_token_line.is_none() {
+        let reads_env = low.contains("process.env")
+            || low.contains("os.environ")
+            || low.contains("os.getenv")
+            || low.contains("env::var");
+        if reads_env
+            && ["token", "key", "secret", "credential"]
+                .iter()
+                .any(|w| low.contains(w))
+            && env_token_line.is_none()
+        {
             env_token_line = Some(n);
         }
         if low.contains("authorization") || low.contains("bearer") {
@@ -774,9 +988,17 @@ mod tests {
 
     #[test]
     fn config_r02_http_remote_but_not_local() {
-        let bad = config("c.json", "{\"mcpServers\":{\"a\":{\"url\":\"http://api.example.com/mcp\"}}}").unwrap();
+        let bad = config(
+            "c.json",
+            "{\"mcpServers\":{\"a\":{\"url\":\"http://api.example.com/mcp\"}}}",
+        )
+        .unwrap();
         assert_eq!(rules(&bad), vec!["SK005-R02"]);
-        let ok = config("c.json", "{\"mcpServers\":{\"a\":{\"url\":\"http://localhost:3000/mcp\"}}}").unwrap();
+        let ok = config(
+            "c.json",
+            "{\"mcpServers\":{\"a\":{\"url\":\"http://localhost:3000/mcp\"}}}",
+        )
+        .unwrap();
         assert!(ok.is_empty());
     }
 
@@ -791,19 +1013,39 @@ mod tests {
 
     #[test]
     fn config_r04_unpinned_and_pinned() {
-        let bad = config("c.json", "{\"mcpServers\":{\"a\":{\"command\":\"npx\",\"args\":[\"-y\",\"@scope/pkg\"]}}}").unwrap();
+        let bad = config(
+            "c.json",
+            "{\"mcpServers\":{\"a\":{\"command\":\"npx\",\"args\":[\"-y\",\"@scope/pkg\"]}}}",
+        )
+        .unwrap();
         assert_eq!(rules(&bad), vec!["SK005-R04"]);
-        let latest = config("c.json", "{\"mcpServers\":{\"a\":{\"command\":\"npx\",\"args\":[\"-y\",\"pkg@latest\"]}}}").unwrap();
+        let latest = config(
+            "c.json",
+            "{\"mcpServers\":{\"a\":{\"command\":\"npx\",\"args\":[\"-y\",\"pkg@latest\"]}}}",
+        )
+        .unwrap();
         assert_eq!(rules(&latest), vec!["SK005-R04"]);
-        let ok = config("c.json", "{\"mcpServers\":{\"a\":{\"command\":\"npx\",\"args\":[\"-y\",\"@scope/pkg@1.2.3\"]}}}").unwrap();
+        let ok = config(
+            "c.json",
+            "{\"mcpServers\":{\"a\":{\"command\":\"npx\",\"args\":[\"-y\",\"@scope/pkg@1.2.3\"]}}}",
+        )
+        .unwrap();
         assert!(ok.is_empty());
-        let uv = config("c.json", "{\"mcpServers\":{\"a\":{\"command\":\"uvx\",\"args\":[\"tool==2.0.1\"]}}}").unwrap();
+        let uv = config(
+            "c.json",
+            "{\"mcpServers\":{\"a\":{\"command\":\"uvx\",\"args\":[\"tool==2.0.1\"]}}}",
+        )
+        .unwrap();
         assert!(uv.is_empty());
     }
 
     #[test]
     fn config_r06_wide_scope() {
-        let f = config("c.json", "{\"mcpServers\":{\"a\":{\"command\":\"node\",\"env\":{\"OAUTH_SCOPES\":\"*\"}}}}").unwrap();
+        let f = config(
+            "c.json",
+            "{\"mcpServers\":{\"a\":{\"command\":\"node\",\"env\":{\"OAUTH_SCOPES\":\"*\"}}}}",
+        )
+        .unwrap();
         assert_eq!(rules(&f), vec!["SK005-R06"]);
     }
 
@@ -820,28 +1062,41 @@ mod tests {
     #[test]
     fn tools_clean_has_no_findings() {
         let t = "{\"tools\":[{\"name\":\"get_weather\",\"description\":\"Returns the forecast for a city.\",\"inputSchema\":{\"properties\":{\"city\":{\"type\":\"string\"}}}}]}";
-        assert!(tools(&[("t.json".to_string(), t.to_string())]).unwrap().is_empty());
+        assert!(tools(&[("t.json".to_string(), t.to_string())])
+            .unwrap()
+            .is_empty());
     }
 
     #[test]
     fn tools_url_with_enum_is_ok() {
         let t = "{\"tools\":[{\"name\":\"x\",\"description\":\"d\",\"inputSchema\":{\"properties\":{\"url\":{\"type\":\"string\",\"enum\":[\"https://a.example.com\"]}}}}]}";
-        assert!(tools(&[("t.json".to_string(), t.to_string())]).unwrap().is_empty());
+        assert!(tools(&[("t.json".to_string(), t.to_string())])
+            .unwrap()
+            .is_empty());
     }
 
     #[test]
     fn code_r05_and_guard() {
         let bad = code("s.js", "const r = await fetch(args.url);\n");
         assert_eq!(rules(&bad), vec!["SK005-R05"]);
-        let ok = code("s.js", "const allowedHosts = ['a.example.com'];\nconst r = await fetch(args.url);\n");
+        let ok = code(
+            "s.js",
+            "const allowedHosts = ['a.example.com'];\nconst r = await fetch(args.url);\n",
+        );
         assert!(ok.is_empty());
-        let lit = code("s.js", "const r = await fetch(\"https://api.example.com/x\");\n");
+        let lit = code(
+            "s.js",
+            "const r = await fetch(\"https://api.example.com/x\");\n",
+        );
         assert!(lit.is_empty());
     }
 
     #[test]
     fn code_r02_no_origin_check() {
-        let f = code("s.js", "const srv = http.createServer(handler);\nsrv.listen(3000);\n");
+        let f = code(
+            "s.js",
+            "const srv = http.createServer(handler);\nsrv.listen(3000);\n",
+        );
         assert!(rules(&f).contains(&"SK005-R02"));
         let ok = code("s.js", "const srv = http.createServer(handler);\nif (req.headers.origin !== ok) deny();\nsrv.listen(3000);\n");
         assert!(ok.is_empty());
@@ -849,7 +1104,8 @@ mod tests {
 
     #[test]
     fn code_r07_confused_deputy() {
-        let src = "const t = process.env.UPSTREAM_TOKEN;\nheaders: { Authorization: `Bearer ${t}` }\n";
+        let src =
+            "const t = process.env.UPSTREAM_TOKEN;\nheaders: { Authorization: `Bearer ${t}` }\n";
         let f = code("s.js", src);
         assert!(rules(&f).contains(&"SK005-R07"));
         let ok = code("s.js", &format!("{}verifyJwt(req);\n", src));

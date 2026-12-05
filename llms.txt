@@ -1,0 +1,17 @@
+# mcp-security-review
+
+> Review an MCP setup before you trust it. Three modes: a client config (`.mcp.json`), a tool definition list, and server source code. Finds tool poisoning, remote servers without TLS, static tokens, unpinned packages, SSRF, broad scopes, confused deputy and tool name shadowing. Every finding has evidence and a concrete fix. Deterministic, offline, no dependencies (Rust, std only). Rust crate `mcp-security-review` (binary `mcp-security-review`), MIT licensed, edition 2021, standard library only.
+
+## Docs
+
+- [README](README.md): problem, install, usage example
+- [AGENTS](AGENTS.md): commands, folder map, conventions, limits
+- [Architecture](docs/ARCHITECTURE.md): modules and their roles
+- [Usage](docs/usage.md): commands, flags and exit codes
+- [Rules](docs/rules.md): rule catalogue
+
+## Optional
+
+- [Testing](docs/TESTING.md): how the tests are organised
+- [Stack](docs/STACK.md): tools used and discarded
+- [Changelog](CHANGELOG.md): release history
