@@ -5,6 +5,10 @@ edition = "2021"
 description = "Static security review of MCP server definitions, client config and server code"
 license = "MIT"
 
+[features]
+# CI-only conformance tier: tests behind `#![cfg(feature = "conformance")]` run only when FABRICA_CI=1.
+conformance = []
+
 [dependencies]
 
 [[bin]]
