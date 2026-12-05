@@ -1,6 +1,8 @@
 ---
 name: mcp-security-review
 description: "Review an MCP server's design and a client's .mcp.json for tool poisoning, confused deputy, SSRF, excessive scopes, token handling and unsafe origins. Produces findings with evidence and fixes. Use when building or adding an MCP server or reviewing a .mcp.json config."
+metadata:
+  version: "1.0.0"
 ---
 
 # MCP Security Review
@@ -12,6 +14,14 @@ Review an MCP setup before you trust it: the client config and the server design
 - "Is this MCP server safe to add to my config?"
 - "Review my .mcp.json."
 - Before wiring a third-party MCP server into an agent.
+
+## When NOT to use
+
+- Claude Code permission rules in `settings.json`: use agent-config-audit; this scan reads MCP client config only.
+- Auditing the server's source code for injection, SSRF or dependency vulnerabilities: use a code review or SAST tool; this review covers config and design.
+- Minified or single-line JSON: the script expects one key per line, so pretty-print the file first or the line evidence will be wrong.
+- Live behaviour testing (what the server actually returns or calls): never start the server from this skill; test it in a sandbox with its own harness.
+- Third-party skills that ship an MCP config alongside scripts: run skill-supply-guard on the whole folder first.
 
 ## Flow
 
